@@ -1,0 +1,75 @@
+/* =============================================================================
+ * XVD · content.css
+ * -----------------------------------------------------------------------------
+ * 新版 X 的下载按钮是「克隆它自己的分享按钮」得到的，样式完全由 X 的
+ * Tailwind class（x-engagement-button / x-engagement-pill）驱动，
+ * 因此这里只需要补状态色和自定义的浮动入口。
+ * ========================================================================== */
+
+/* 下载按钮状态 */
+[data-xvd="1"] {
+  cursor: pointer;
+}
+
+[data-xvd="1"][data-state="busy"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+[data-xvd="1"][data-state="busy"] svg {
+  animation: xvd-pulse 900ms ease-in-out infinite;
+}
+
+[data-xvd="1"][data-state="done"] {
+  color: rgb(0, 186, 124) !important;
+}
+
+[data-xvd="1"][data-state="error"] {
+  color: rgb(244, 33, 46) !important;
+}
+
+@keyframes xvd-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* ---------- 用户主页右侧浮动入口 ---------- */
+.xvd-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 78px;
+  z-index: 2147483000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: rgb(29, 155, 240);
+  color: #fff;
+  font: 600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(29, 155, 240, 0.42), 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.xvd-fab:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(29, 155, 240, 0.5), 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.xvd-fab:active {
+  transform: translateY(0);
+}
+
+.xvd-fab svg {
+  width: 20px;
+  height: 20px;
+  fill: #fff;
+  flex: 0 0 auto;
+}
+
+.xvd-fab[hidden] {
+  display: none !important;
+}

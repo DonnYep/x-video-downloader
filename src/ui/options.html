@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>X 视频下载器 · 设置</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="hd">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 3h2v9.586l2.293-2.293 1.414 1.414L12 16.414l-4.707-4.707 1.414-1.414L11 12.586V3z" />
+            <path d="M4 15h2v4h12v-4h2v6H4v-6z" />
+          </svg>
+        </div>
+        <div>
+          <h1>信湖 · X 视频下载器</h1>
+          <p class="sub">在 X 推文的动作栏注入下载按钮，并支持批量抓取某个用户的全部视频。<span class="byline">作者 信湖</span></p>
+        </div>
+      </header>
+
+      <main>
+        <!-- ============ 保存位置 ============ -->
+        <section class="card">
+          <h2>保存位置</h2>
+
+          <div class="radio-row">
+            <label class="radio">
+              <input type="radio" name="saveMode" value="downloads" />
+              <div>
+                <strong>Chrome 下载目录 + 子文件夹</strong>
+                <span>最省事。文件落到「浏览器默认下载目录 / 下面这个模板」，由 Chrome 下载器管理，可在 <code>chrome://downloads</code> 里看到与暂停。</span>
+              </div>
+            </label>
+            <label class="radio">
+              <input type="radio" name="saveMode" value="folder" />
+              <div>
+                <strong>指定一个文件夹（任意盘符）</strong>
+                <span>用浏览器的「文件夹访问」直接写盘，路径完全自定义。需要点一次授权；浏览器重启后可能要再点一次。</span>
+              </div>
+            </label>
+          </div>
+
+          <div class="field">
+            <label for="dirTemplate">批量下载子目录（按账号分）</label>
+            <input id="dirTemplate" type="text" spellcheck="false" placeholder="X/{screen_name}" />
+            <p class="hint">面板里「开始下载」走这里。可用占位符：<code>{screen_name}</code> <code>{author}</code> <code>{id}</code> <code>{date}</code> <code>{datetime}</code> <code>{year}</code> <code>{month}</code> <code>{day}</code> <code>{type}</code> <code>{text}</code> <code>{index}</code></p>
+          </div>
+
+          <div class="field">
+            <label for="singleDirTemplate">单条下载子目录（公共目录）</label>
+            <input id="singleDirTemplate" type="text" spellcheck="false" placeholder="X" />
+            <p class="hint">在推文动作栏点一下走这里，默认 <code>X</code>，<strong>不再按账号分文件夹</strong>。留空则直接落在下载根目录。</p>
+          </div>
+
+          <div class="field">
+            <label for="nameTemplate">文件名模板</label>
+            <input id="nameTemplate" type="text" spellcheck="false" placeholder="{date}_{id}" />
+            <p class="hint">两种模式共用。扩展名会自动补 <code>.mp4</code>（HLS 合并得到 <code>.mp4</code> 或 <code>.ts</code>）。</p>
+          </div>
+
+          <div class="field">
+            <label>预览</label>
+            <pre id="preview" class="preview">—</pre>
+          </div>
+
+          <div class="dir-box">
+            <div class="dir-status" id="dirStatus">文件夹：未选择</div>
+            <div class="dir-actions">
+              <button id="pickDir" class="btn primary" type="button">选择文件夹</button>
+              <button id="reauthDir" class="btn" type="button">重新授权</button>
+              <button id="clearDir" class="btn danger" type="button">清除</button>
+            </div>
+            <p class="hint">仅在「指定一个文件夹」模式下生效。选择的目录句柄存在浏览器 IndexedDB 中，不会上传。</p>
+          </div>
+        </section>
+
+        <!-- ============ 下载行为 ============ -->
+        <section class="card">
+          <h2>下载行为</h2>
+
+          <div class="grid2">
+            <div class="field">
+              <label for="quality">默认画质</label>
+              <select id="quality">
+                <option value="best">最高画质</option>
+                <option value="1080">1080p</option>
+                <option value="720">720p</option>
+                <option value="480">480p</option>
+                <option value="360">360p</option>
+                <option value="worst">最低画质</option>
+              </select>
+              <p class="hint">点击按钮时使用；按住 <kbd>Shift</kbd> 点击或右键可临时选画质。</p>
+            </div>
+
+            <div class="field">
+              <label for="concurrency">批量并发</label>
+              <input id="concurrency" type="number" min="1" max="8" step="1" />
+              <p class="hint">同时发起的下载数。X 有风控，建议 2–4。</p>
+            </div>
+
+            <div class="field">
+              <label for="autoScrollMax">滚动采集最大轮数</label>
+              <input id="autoScrollMax" type="number" min="5" max="400" step="5" />
+              <p class="hint">接口抓取失败时的兜底方案：程序自动向下滚动页面收集视频。</p>
+            </div>
+          </div>
+
+          <div class="switch-list">
+            <label class="switch">
+              <input id="askWhereToSave" type="checkbox" />
+              <span>每次下载前询问保存位置</span>
+            </label>
+            <label class="switch">
+              <input id="saveMetadata" type="checkbox" />
+              <span>同时保存 <code>.json</code> 元数据（文案 / 作者 / 时间）</span>
+            </label>
+            <label class="switch">
+              <input id="showFab" type="checkbox" />
+              <span>在用户主页显示「批量下载」浮动入口</span>
+            </label>
+            <label class="switch">
+              <input id="hlsFallback" type="checkbox" />
+              <span>只有 m3u8 时自动合并为本地文件</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- ============ 其它 ============ -->
+        <section class="card">
+          <h2>其它</h2>
+          <div class="btn-row">
+            <button id="openDownloadFolder" class="btn" type="button">打开默认下载文件夹</button>
+            <button id="openChromeDownloads" class="btn" type="button">打开 chrome://downloads</button>
+            <button id="openChromeSettings" class="btn" type="button">打开下载设置</button>
+            <button id="clearRecent" class="btn danger" type="button">清空下载记录</button>
+            <button id="resetAll" class="btn danger" type="button">恢复默认设置</button>
+          </div>
+          <p class="hint" id="envHint"></p>
+        </section>
+      </main>
+
+      <footer class="ft">
+        <span>信湖 · X 视频下载器 <span id="ver">v1.2.1</span></span>
+        <span class="dot">·</span>
+        <span>作者 <strong>信湖</strong></span>
+        <span class="dot">·</span>
+        <span>所有处理都在本机完成，不上传任何数据。</span>
+      </footer>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script src="options.js"></script>
+  </body>
+</html>

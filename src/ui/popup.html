@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>X 视频下载器</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 3h2v9.586l2.293-2.293 1.414 1.414L12 16.414l-4.707-4.707 1.414-1.414L11 12.586V3z" />
+          <path d="M4 15h2v4h12v-4h2v6H4v-6z" />
+        </svg>
+      </div>
+      <div class="ttl">
+        <strong>信湖 · X 视频下载器</strong>
+        <span id="ver">v1.1.0</span>
+      </div>
+    </header>
+
+    <section class="info" id="info">
+      <div class="row"><span class="k">保存模式</span><span class="v" id="mode">—</span></div>
+      <div class="row"><span class="k">路径模板</span><span class="v mono" id="tpl">—</span></div>
+      <div class="row"><span class="k">默认画质</span><span class="v" id="quality">—</span></div>
+    </section>
+
+    <div class="actions">
+      <button id="openOptions" class="primary" type="button">打开设置</button>
+      <button id="openFolder" type="button">下载文件夹</button>
+    </div>
+
+    <section class="recent">
+      <div class="recent-hd">
+        <span>最近下载</span>
+        <button id="clear" type="button">清空</button>
+      </div>
+      <div id="list" class="list"><div class="empty">暂无记录</div></div>
+    </section>
+
+    <footer>
+      <p id="tip">在 X 的视频推文下点击下载按钮即可保存。</p>
+      <p class="author">作者 信湖</p>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
