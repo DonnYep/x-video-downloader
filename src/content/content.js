@@ -211,6 +211,16 @@
     return tweet.media.find((m) => m.type === 'video' || m.type === 'animated_gif') || null;
   }
 
+  /** 从推文卡片里的 <video> poster 反解 mediaId（amplify_video_thumb/<mediaId>/…） */
+  function mediaIdOf(root) {
+    let v = root ? root.querySelector('video') : null;
+    if (!v) v = document.querySelector('video');   // 引用推文的视频可能在外层容器里
+    if (!v) return '';
+    const poster = v.getAttribute('poster') || '';
+    const m = /(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)\/(\d+)\//.exec(poster);
+    return m ? m[1] : '';
+  }
+
   async function sendDownload(payload) {
     const res = await chrome.runtime.sendMessage({ type: 'XVD/DOWNLOAD', payload });
     if (!res || !res.ok) throw new Error((res && res.error) || '下载失败');
@@ -230,18 +240,56 @@
     const mode = options.mode === 'batch' ? 'batch' : 'single';
 
     let tweet = videoCache.get(tweetId);
-    if (!tweet) {
+    // 缓存里没有，或缓存里没有可用媒体（残缺记录，例如 hook 没赶上的首屏请求）
+    // 都主动拉一次完整的 TweetDetail
+    if (!tweet || !mediaOf(tweet)) {
       const r = await callMain('ensureTweet', { id: tweetId });
       if (!r || !r.found) {
         const why = r ? ((r.reason || 'unknown') + (r.error ? (' ' + r.error) : '')) : 'no-reply';
         throw new Error('没拿到这条推文的数据（' + why + '）。刷新页面后再试一次');
       }
-      tweet = r.tweet;
-      videoCache.set(tweetId, tweet);
+      const fresh = r.tweet;
+      // 只在新数据确实带媒体时才覆盖缓存，避免把好的记录冲掉
+      if (fresh && mediaOf(fresh)) {
+        tweet = fresh;
+        videoCache.set(tweetId, fresh);
+      } else if (!tweet) {
+        tweet = fresh;
+        videoCache.set(tweetId, fresh);
+      }
     }
 
     const m = mediaOf(tweet);
-    if (!m) throw new Error('这条推文里没有视频');
+    if (!m) {
+      // 兜底：接口没给媒体（多见于外链卡片视频 + 敏感内容被裁剪），
+      // 但页面能播，说明播放时请求过 video.twimg.com 的分片 —— 用 mediaId 反查
+      const mid = mediaIdOf(options.root);
+      if (mid) {
+        let r = null;
+        try { r = await callMain('resolveByMediaId', { mediaId: mid }, 8000); } catch (_) { /* noop */ }
+        if (r && r.found) {
+          const useMp4 = r.mp4 && r.mp4.length;
+          const url = useMp4 ? r.mp4[0] : r.hls[0];
+          await sendDownload({
+            kind: useMp4 ? 'mp4' : 'hls',
+            url,
+            targetHeight: quality === 'best' ? 0 : (parseInt(quality, 10) || 0),
+            qualityLabel: useMp4 ? '页面缓存' : 'm3u8',
+            mode,
+            meta: {
+              id: tweet.id,
+              screenName: (tweet.author && tweet.author.screenName) || 'x',
+              author: (tweet.author && tweet.author.name) || '',
+              createdAt: tweet.createdAt || '',
+              text: (tweet.text || '').slice(0, 200),
+              type: 'video',
+            },
+          });
+          return { ok: true, mode: 'playback-fallback' };
+        }
+      }
+      throw new Error('X 接口没返回这条推文的可下载媒体（多为外链卡片视频）。先在页面上播放几秒再点，可能抓到直链');
+    }
 
     const variant = pickVariant(m.variants, quality);
     if (variant) {
@@ -326,10 +374,51 @@
     return false;
   }
 
-  function hasOwnButton(root) {
-    const btns = root.querySelectorAll('[data-xvd="1"]');
-    for (const b of btns) if (closestTweetRoot(b) === root) return true;
-    return false;
+  /** 某个 tweetId 是否已经有按钮了（不看在哪个 root 里，用于跨层去重） */
+  function hasButtonFor(tweetId) {
+    if (!tweetId) return false;
+    return !!document.querySelector('[data-xvd][data-xvd-src="' + tweetId + '"]');
+  }
+
+  /**
+   * 找本层可注入的视频来源：
+   *   1. 自己就有 video → 用自己
+   *   2. 自己没有，但内嵌了一条「有 video、却找不到操作栏」的引用推文 → 用那条
+   * 返回 { id, videoRoot } 或 null
+   */
+  function findVideoSource(root, ownRow) {
+    if (hasOwnVideo(root)) {
+      const id = tweetIdOf(root);
+      if (id) return { id, videoRoot: root };
+    }
+    // 扫嵌套的推文根（引用推文/转推引用）
+    const candidates = root.querySelectorAll(TWEET_ROOT_TAG);
+    for (const sub of candidates) {
+      if (sub === root) continue;
+      if (closestTweetRoot(sub) !== sub) continue;   // 只看真正的子根
+      if (!hasOwnVideo(sub)) continue;
+      const subRow = findActionRow(sub);
+      if (subRow) continue;                          // 子层自己能注入，交给它
+      const subId = tweetIdOf(sub) || tweetIdOf(root);
+      if (subId) return { id: subId, videoRoot: sub };
+    }
+    return null;
+  }
+
+  /** 从某个 root 往上找最近一个带操作栏的推文根（引用推文借外层操作栏用） */
+  function findAncestorActionRow(root) {
+    let el = root.parentElement;
+    let depth = 0;
+    while (el && depth < 12) {
+      const candidate = closestTweetRoot(el);
+      if (candidate && candidate !== root) {
+        const row = findActionRow(candidate);
+        if (row) return row;
+      }
+      el = el.parentElement;
+      depth++;
+    }
+    return null;
   }
 
   function findActionRow(root) {
@@ -356,9 +445,35 @@
            row.querySelector('[aria-label="分享"]');
   }
 
+  /**
+   * 取推文自身的 id。
+   * 关键：引用推文里的链接会抢先，所以优先用「时间链接」（<time> 或 [id$="-time"]），
+   * 那一条永远指向本推文自己。
+   */
   function tweetIdOf(root) {
-    const links = root.querySelectorAll('a');
-    for (const a of links) {
+    const pick = (anchor) => {
+      if (!anchor || closestTweetRoot(anchor) !== root) return '';
+      const m = /\/status\/(\d{6,})/.exec(anchor.getAttribute('href') || '');
+      return m ? m[1] : '';
+    };
+
+    // 1) [id$="-time"] 容器（X 的 aria-labelledby 里带 -time 的那个节点）
+    const timeById = root.querySelector('[id$="-time"]');
+    if (timeById) {
+      const a = timeById.closest('a') || timeById.querySelector('a');
+      const id = pick(a);
+      if (id) return id;
+    }
+
+    // 2) <time datetime> 的祖先 <a>
+    const timeEl = root.querySelector('time[datetime]');
+    if (timeEl) {
+      const id = pick(timeEl.closest('a'));
+      if (id) return id;
+    }
+
+    // 3) 兜底：任意指向 /status/ 的链接，但跳过嵌套推文区域里的
+    for (const a of root.querySelectorAll('a')) {
       if (closestTweetRoot(a) !== root) continue;
       const m = /\/status\/(\d{6,})/.exec(a.getAttribute('href') || '');
       if (m) return m[1];
@@ -394,6 +509,8 @@
     btn.setAttribute('aria-label', '下载视频');
     btn.setAttribute('title', '下载视频（Shift 点击或右键选画质）');
     btn.setAttribute('data-xvd', '1');
+    // 记录这条按钮归属哪条推文，用于跨层去重（外层操作栏可能代表内层引用推文）
+    btn.setAttribute('data-xvd-src', id);
     btn.setAttribute('data-engagement-action', 'xvd-download');
     btn.dataset.tweetId = id;
     btn.dataset.state = 'idle';
@@ -412,17 +529,20 @@
   }
 
   function injectButton(root) {
-    if (hasOwnButton(root)) return;
-    if (!hasOwnVideo(root)) return;
-    const id = tweetIdOf(root);
-    if (!id) return;
     const row = findActionRow(root);
-    if (!row) return;
-    const share = findShareButton(row);
-    if (!share) return;
-    const btn = makeDownloadButton(share, id);
-    if (share.parentElement) share.parentElement.appendChild(btn);
-    else row.appendChild(btn);
+    const src = findVideoSource(root, row);
+    if (!src) return;
+    if (hasButtonFor(src.id)) return;      // 跨层去重：这条推文的按钮已经存在
+
+    // 引用推文自己没有操作栏 → 借用外层推文的操作栏
+    const targetRow = row || findAncestorActionRow(root);
+    if (!targetRow) return;
+
+    const share = findShareButton(targetRow);
+    const anchor = share || targetRow.lastElementChild || targetRow;
+    const btn = makeDownloadButton(anchor, src.id);
+    if (anchor === share && share.parentElement) share.parentElement.appendChild(btn);
+    else targetRow.appendChild(btn);
   }
 
   async function onDownloadClick(ev) {
@@ -447,9 +567,11 @@
 
   async function runButtonDownload(btn, quality) {
     const id = btn.dataset.tweetId;
+    // 把按钮所在的推文根传下去，供「卡片视频兜底」定位 <video> 的 poster
+    const root = closestTweetRoot(btn) || btn.closest('article');
     btn.dataset.state = 'busy';
     try {
-      await downloadTweet(id, { quality });
+      await downloadTweet(id, { quality, root });
       btn.dataset.state = 'done';
       toast('已加入下载队列', 'ok');
       setTimeout(() => { if (btn.dataset.state === 'done') btn.dataset.state = 'idle'; }, 2400);

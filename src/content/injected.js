@@ -32,6 +32,8 @@
   /** ============================ 状态 ============================ */
   const TWEETS = new Map();      // tweetId -> record
   const OP_META = new Map();     // operationName -> { queryId, base, variables, headers, txId, ts }
+  // mediaId -> { hls:Set, mp4:Set }：用于「接口不给媒体、但页面能播」的卡片视频兜底
+  const MEDIA_URLS = new Map();
   const SEEN = new Set();
   let bearer = '';
 
@@ -365,6 +367,19 @@
       url = typeof input === 'string' ? input : (input && input.url) || '';
     } catch (_) { url = ''; }
 
+    // 视频 CDN：只记地址，不 clone 响应（分片可能很大）
+    if (url && url.indexOf('video.twimg.com') !== -1) {
+      try {
+        const mm = /amplify_video\/(\d+)\//.exec(url) || /ext_tw_video\/(\d+)\//.exec(url);
+        if (mm) {
+          const rec = MEDIA_URLS.get(mm[1]) || { hls: new Set(), mp4: new Set() };
+          if (/\.m3u8(\?|$)/i.test(url)) rec.hls.add(url);
+          else if (/\.mp4(\?|$)/i.test(url)) rec.mp4.add(url);
+          MEDIA_URLS.set(mm[1], rec);
+        }
+      } catch (_) { /* noop */ }
+    }
+
     if (url && url.indexOf('/graphql/') !== -1) {
       try { captureRequestMeta(url, init, input); } catch (_) { /* noop */ }
       const p = nativeFetch.apply(this, arguments);
@@ -602,6 +617,23 @@
       const rec = TWEETS.get(String(payload && payload.id));
       if (!rec) return { found: false };
       return { found: true, media: rec.media, author: rec.author, createdAt: rec.createdAt, text: rec.text };
+    },
+
+    /** 接口没给媒体时，用页面上播放过的 mediaId 反查直链 */
+    resolveByMediaId(payload) {
+      const mid = String((payload && payload.mediaId) || '');
+      const rec = MEDIA_URLS.get(mid);
+      if (!rec) return { found: false, mediaId: mid, known: MEDIA_URLS.size };
+      const mp4 = Array.from(rec.mp4);
+      const hls = Array.from(rec.hls);
+      return { found: mp4.length > 0 || hls.length > 0, mediaId: mid, mp4, hls };
+    },
+
+    /** 供调试：列出已捕获的媒体 id */
+    listMediaIds() {
+      const out = [];
+      for (const [k, v] of MEDIA_URLS) out.push({ mediaId: k, mp4: v.mp4.size, hls: v.hls.size });
+      return out;
     },
 
     listKnown(payload) {
