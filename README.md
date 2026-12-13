@@ -50,7 +50,7 @@
 
 **需要 Chrome 116+**（用到 `chrome.offscreen` 与 MAIN world content script）。
 
-1. 下载 [最新 Release][releases] 里的 `x-video-downloader-v1.2.1.zip` 并解压
+1. 下载 [最新 Release][releases] 里的 `x-video-downloader-v1.2.3.zip` 并解压
 2. 打开 `chrome://extensions/`，右上角开启 **开发者模式**
 3. 点 **加载已解压的扩展程序**，选择解压出来的目录
 4. 刷新已打开的 x.com 页面
@@ -254,7 +254,7 @@ x-video-downloader/
 <!-- 徽章 -->
 [repo]: https://github.com/DonnYep/x-video-downloader
 [releases]: https://github.com/DonnYep/x-video-downloader/releases
-[badge-version]: https://img.shields.io/badge/version-1.2.1-blue?style=flat-square
+[badge-version]: https://img.shields.io/badge/version-1.2.3-blue?style=flat-square
 [badge-license]: https://img.shields.io/github/license/DonnYep/x-video-downloader?style=flat-square&color=green
 [badge-chrome]: https://img.shields.io/badge/Chrome-116%2B-yellow?style=flat-square&logo=googlechrome&logoColor=white
 [badge-manifest]: https://img.shields.io/badge/Manifest-V3-orange?style=flat-square

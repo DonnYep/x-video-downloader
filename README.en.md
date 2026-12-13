@@ -50,7 +50,7 @@
 
 **Requires Chrome 116+** (uses `chrome.offscreen` and a MAIN-world content script).
 
-1. Download `x-video-downloader-v1.2.1.zip` from the [latest release][releases] and unzip it
+1. Download `x-video-downloader-v1.2.3.zip` from the [latest release][releases] and unzip it
 2. Open `chrome://extensions/` and enable **Developer mode** (top right)
 3. Click **Load unpacked** and select the unzipped folder
 4. Reload any open x.com tab
@@ -254,7 +254,7 @@ This project is for backing up content you are entitled to view. It does not pro
 <!-- Badges -->
 [repo]: https://github.com/DonnYep/x-video-downloader
 [releases]: https://github.com/DonnYep/x-video-downloader/releases
-[badge-version]: https://img.shields.io/badge/version-1.2.1-blue?style=flat-square
+[badge-version]: https://img.shields.io/badge/version-1.2.3-blue?style=flat-square
 [badge-license]: https://img.shields.io/github/license/DonnYep/x-video-downloader?style=flat-square&color=green
 [badge-chrome]: https://img.shields.io/badge/Chrome-116%2B-yellow?style=flat-square&logo=googlechrome&logoColor=white
 [badge-manifest]: https://img.shields.io/badge/Manifest-V3-orange?style=flat-square
